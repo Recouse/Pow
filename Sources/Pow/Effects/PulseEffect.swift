@@ -4,7 +4,7 @@ public extension AnyChangeEffect {
     /// Specifies how a `pulse` change effect should render its shape style.
     enum PulseDrawingMode {
         /// Renders the shape style by filling the shape.
-        case fill
+        case fill(insetMultiplier: CGFloat = 2.0)
 
         /// Renders the shape style as a stroke to the shape's path.
         case stroke
@@ -18,7 +18,13 @@ public extension AnyChangeEffect {
     ///   - drawingMode: The mode used to render the shape. Defaults to `fill`.
     ///   - count: The number of shapes to emit. Defaults to `1`.
     ///   - layer: The `ParticleLayer` on which to render the effect. Defaults to `local`.
-    static func pulse(shape: some InsettableShape, style: some ShapeStyle = .tint, drawingMode: PulseDrawingMode = .fill, count: Int = 1, layer: ParticleLayer = .local) -> AnyChangeEffect {
+    static func pulse(
+        shape: some InsettableShape,
+        style: some ShapeStyle = .tint,
+        drawingMode: PulseDrawingMode = .fill(),
+        count: Int = 1,
+        layer: ParticleLayer = .local
+    ) -> AnyChangeEffect {
         let clampedCount = max(1, count)
         let cooldown: Double = Double(clampedCount - 1) * 0.2
         switch drawingMode {
@@ -26,9 +32,9 @@ public extension AnyChangeEffect {
             return .animation({ change in
                 PulseStrokeModifier(shape: shape, style: style, layer: layer, count: clampedCount, change: change)
             }, animation: .linear(duration: 2), cooldown: cooldown)
-        case .fill:
+        case .fill(let insetMultiplier):
             return .animation({ change in
-                PulseFillModifier(shape: shape, style: style, layer: layer, count: clampedCount, change: change)
+                PulseFillModifier(shape: shape, insetMultiplier: insetMultiplier, style: style, layer: layer, count: clampedCount, change: change)
             }, animation: .linear(duration: 4), cooldown: cooldown)
         }
     }
@@ -138,6 +144,8 @@ private struct PulseStrokeModifier<EffectShape: InsettableShape, EffectShapeStyl
 private struct PulseFillModifier<EffectShape: InsettableShape, EffectShapeStyle: ShapeStyle>: ViewModifier, Animatable, AnimatableModifier {
     var shape: EffectShape
 
+    var insetMultiplier: CGFloat
+
     var style: EffectShapeStyle
 
     var layer: ParticleLayer
@@ -155,7 +163,7 @@ private struct PulseFillModifier<EffectShape: InsettableShape, EffectShapeStyle:
         content
             .background {
                 GeometryReader { proxy in
-                    let insetAmount: CGFloat = min(proxy.size.width, proxy.size.height) * 2.0
+                    let insetAmount: CGFloat = min(proxy.size.width, proxy.size.height) * insetMultiplier
 
                     ZStack {
                         ForEach(timer.items, id: \.self) { item in
@@ -338,7 +346,7 @@ struct PulseEffect_Previews: PreviewProvider {
                     .foregroundColor(.white)
                     .padding()
                     .background(.green, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .changeEffect(.pulse(shape: RoundedRectangle(cornerRadius: 16, style: .continuous), count: 3), value: pingCount)
+                    .changeEffect(.pulse(shape: RoundedRectangle(cornerRadius: 16, style: .continuous), drawingMode: .fill(insetMultiplier: 1.25), count: 3), value: pingCount)
                     .tint(.green)
                     .onTapGesture {
                         pingCount += 1
